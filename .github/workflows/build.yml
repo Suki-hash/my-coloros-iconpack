@@ -1,0 +1,34 @@
+name: Build IconPackMaker APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: unzip -o IconPackMaker.zip
+      - run: gradle :template:assembleDebug --no-daemon
+      - run: |
+          mkdir -p app/src/main/assets
+          cp template/build/outputs/apk/debug/template-debug.apk app/src/main/assets/template.apk
+          rm -f app/src/main/assets/cert.p12
+          keytool -genkeypair -v \
+            -keystore app/src/main/assets/cert.p12 \
+            -storetype PKCS12 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass iconpack -keypass iconpack \
+            -alias iconpack \
+            -dname "CN=IconPackMaker,O=Custom,C=CN"
+      - run: gradle :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IconPackMaker-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
